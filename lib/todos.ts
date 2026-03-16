@@ -1,7 +1,10 @@
 import { Todo } from "@/types/todo";
 
 const STORAGE_KEY = "simple-todo.tasks";
+const EMPTY_TODOS: Todo[] = [];
 const listeners = new Set<() => void>();
+let cachedRaw = "";
+let cachedTodos: Todo[] = EMPTY_TODOS;
 
 function isTodo(value: unknown): value is Todo {
   if (!value || typeof value !== "object") {
@@ -29,25 +32,37 @@ export function isValidTitle(title: string) {
 
 export function loadTodos(): Todo[] {
   if (typeof window === "undefined") {
-    return [];
+    return EMPTY_TODOS;
   }
 
   const raw = window.localStorage.getItem(STORAGE_KEY);
 
   if (!raw) {
-    return [];
+    cachedRaw = "";
+    cachedTodos = EMPTY_TODOS;
+    return cachedTodos;
+  }
+
+  if (raw === cachedRaw) {
+    return cachedTodos;
   }
 
   try {
     const parsed: unknown = JSON.parse(raw);
 
     if (!Array.isArray(parsed)) {
-      return [];
+      cachedRaw = "";
+      cachedTodos = EMPTY_TODOS;
+      return cachedTodos;
     }
 
-    return parsed.filter(isTodo);
+    cachedRaw = raw;
+    cachedTodos = parsed.filter(isTodo);
+    return cachedTodos;
   } catch {
-    return [];
+    cachedRaw = "";
+    cachedTodos = EMPTY_TODOS;
+    return cachedTodos;
   }
 }
 
@@ -56,7 +71,10 @@ export function saveTodos(todos: Todo[]) {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  const raw = JSON.stringify(todos);
+  cachedRaw = raw;
+  cachedTodos = todos;
+  window.localStorage.setItem(STORAGE_KEY, raw);
 }
 
 function emitChange() {
@@ -129,7 +147,7 @@ export function getTodosSnapshot() {
 }
 
 export function getTodosServerSnapshot() {
-  return [];
+  return EMPTY_TODOS;
 }
 
 export function addTodo(title: string) {
